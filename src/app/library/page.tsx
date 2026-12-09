@@ -21,7 +21,7 @@ import type { Chapter, StudyItem, SubjectSummary } from "@/types/study";
 const TYPE_LABELS: Record<string, string> = {
   multiple_choice: "Trắc nghiệm",
   cloze: "Điền khuyết",
-  short_answer: "Tự luận ngắn",
+  short_answer: "Tự luận",
 };
 
 function LibraryContent() {
@@ -74,10 +74,7 @@ function LibraryContent() {
       if (!res.ok) throw new Error(data.error);
       setItems(data.items || []);
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Không tải được kho dữ liệu",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Lỗi tải kho", "error");
     } finally {
       setLoading(false);
     }
@@ -113,12 +110,12 @@ function LibraryContent() {
       const res = await fetch(`/api/items/${deleteTarget.id}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Xóa nội dung thất bại");
-      showToast(`Đã xóa nội dung ${deleteTarget.external_id}.`, "success");
+      if (!res.ok) throw new Error("Xóa thất bại");
+      showToast("Đã xóa.", "success");
       setDeleteTarget(null);
       await loadItems();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Lỗi khi xóa", "error");
+      showToast(err instanceof Error ? err.message : "Lỗi xóa", "error");
     } finally {
       setDeleting(false);
     }
@@ -134,18 +131,12 @@ function LibraryContent() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Kho dữ liệu</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý toàn bộ câu hỏi trắc nghiệm, điền khuyết, tự luận ngắn, import hàng loạt và sao lưu JSON.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Kho dữ liệu</h1>
+        <div className="flex gap-2">
           <button onClick={handleExport} className="btn-secondary text-xs">
-            <Download className="h-4 w-4" />
-            Export JSON (Sao lưu)
+            <Download className="h-3.5 w-3.5" />
+            Sao lưu JSON
           </button>
           <button
             onClick={() => {
@@ -154,35 +145,35 @@ function LibraryContent() {
             }}
             className="btn-primary text-xs"
           >
-            <Plus className="h-4 w-4" />
-            Thêm thủ công
+            <Plus className="h-3.5 w-3.5" />
+            Thêm câu
           </button>
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Clean Tabs */}
       <div className="flex gap-2 border-b border-border">
         <button
           onClick={() => setTab("browse")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
             tab === "browse"
-              ? "border-primary text-primary"
+              ? "border-brand-cyan text-brand-teal dark:text-brand-ice"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Database className="h-4 w-4" />
-          Danh sách nội dung ({items.length})
+          Danh sách ({items.length})
         </button>
         <button
           onClick={() => setTab("import")}
           className={`flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
             tab === "import"
-              ? "border-primary text-primary"
+              ? "border-brand-cyan text-brand-teal dark:text-brand-ice"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Upload className="h-4 w-4" />
-          Import JSON / CSV
+          Import
         </button>
       </div>
 
@@ -198,14 +189,13 @@ function LibraryContent() {
         />
       ) : (
         <div className="space-y-4">
-          {/* Filters */}
-          <div className="card-surface grid gap-3 p-4 sm:grid-cols-4">
+          <div className="grid gap-2.5 sm:grid-cols-4">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo từ khóa hoặc mã ID..."
+                placeholder="Tìm câu hỏi..."
                 className="input-field pl-9"
               />
             </div>
@@ -214,7 +204,7 @@ function LibraryContent() {
               onChange={(e) => setSubjectFilter(e.target.value)}
               className="input-field"
             >
-              <option value="all">Tất cả môn học</option>
+              <option value="all">Tất cả môn</option>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.code} — {s.name}
@@ -239,130 +229,76 @@ function LibraryContent() {
               onChange={(e) => setTypeFilter(e.target.value)}
               className="input-field"
             >
-              <option value="all">Tất cả dạng câu hỏi</option>
+              <option value="all">Tất cả dạng</option>
               <option value="multiple_choice">Trắc nghiệm</option>
-              <option value="cloze">Điền khuyết (Cloze)</option>
-              <option value="short_answer">Tự luận ngắn</option>
+              <option value="cloze">Điền khuyết</option>
+              <option value="short_answer">Tự luận</option>
             </select>
           </div>
 
-          {/* Items list */}
           {loading ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+                <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted" />
               ))}
             </div>
           ) : items.length === 0 ? (
             <div className="card-surface p-10 text-center">
-              <p className="text-sm text-muted-foreground">
-                Chưa có nội dung nào phù hợp với bộ lọc hiện tại.
-              </p>
+              <p className="text-sm text-muted-foreground">Chưa có nội dung.</p>
               <button
                 onClick={() => setTab("import")}
                 className="btn-primary mt-4 text-xs"
               >
-                <Upload className="h-4 w-4" />
-                Chuyển sang Import dữ liệu
+                <Upload className="h-3.5 w-3.5" />
+                Import ngay
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              {items.map((item) => {
-                const cards = item.fsrs_cards || [];
-                const activeCards = cards.filter((c) => c.enrolled);
-                const maxLapses = activeCards.reduce(
-                  (m, c) => Math.max(m, c.lapses),
-                  0
-                );
-                return (
-                  <div key={item.id} className="card-surface p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="rounded bg-muted px-2 py-0.5 font-mono font-semibold">
-                          {item.external_id}
-                        </span>
+            <div className="space-y-2.5">
+              {items.map((item) => (
+                <div key={item.id} className="card-surface p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                         {item.subject && (
-                          <span
-                            className="rounded px-2 py-0.5 font-medium text-white"
-                            style={{ backgroundColor: item.subject.color }}
-                          >
+                          <span className="rounded-md bg-brand-deep px-1.5 py-0.5 font-semibold text-brand-ice">
                             {item.subject.code}
                           </span>
                         )}
-                        <span className="rounded-full border border-border px-2 py-0.5 text-muted-foreground">
-                          {TYPE_LABELS[item.item_type] || item.item_type}
+                        <span>{TYPE_LABELS[item.item_type] || item.item_type}</span>
+                        {item.chapter && <span>· {item.chapter.name}</span>}
+                        <span className="font-mono opacity-70">
+                          {item.external_id}
                         </span>
-                        {item.chapter && (
-                          <span className="text-muted-foreground">
-                            • {item.chapter.name}
-                          </span>
-                        )}
-                        {item.item_type === "cloze" && (
-                          <span className="text-blue-600 dark:text-blue-400">
-                            • {activeCards.length} thẻ FSRS độc lập
-                          </span>
-                        )}
-                        {maxLapses > 0 && (
-                          <span className="text-red-600 dark:text-red-400">
-                            • Quên {maxLapses} lần
-                          </span>
-                        )}
                       </div>
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingItem(item);
-                            setFormOpen(true);
-                          }}
-                          className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                          title="Chỉnh sửa (giữ nguyên lịch sử FSRS)"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => setDeleteTarget(item)}
-                          className="rounded-md p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-                          title="Xóa nội dung"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <p className="mt-2.5 text-sm font-medium leading-relaxed">
-                      {item.item_type === "cloze"
-                        ? renderClozePlainText(item.question, item.cloze_answers)
-                        : item.question}
-                    </p>
-
-                    {item.item_type === "multiple_choice" && item.options && (
-                      <div className="mt-2 grid gap-1.5 text-xs sm:grid-cols-2">
-                        {Object.entries(item.options).map(([k, v]) => (
-                          <div
-                            key={k}
-                            className={`rounded-md border px-2.5 py-1.5 ${
-                              k === item.correct_answer
-                                ? "border-emerald-300 bg-emerald-50 font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                                : "border-border text-muted-foreground"
-                            }`}
-                          >
-                            <strong>{k}.</strong> {v}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {item.item_type === "short_answer" && item.correct_answer && (
-                      <p className="mt-2 line-clamp-2 rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                        <strong className="text-foreground">Đáp án mẫu:</strong>{" "}
-                        {item.correct_answer}
+                      <p className="mt-2 text-sm font-medium leading-relaxed">
+                        {item.item_type === "cloze"
+                          ? renderClozePlainText(item.question, item.cloze_answers)
+                          : item.question}
                       </p>
-                    )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        onClick={() => {
+                          setEditingItem(item);
+                          setFormOpen(true);
+                        }}
+                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        title="Sửa"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(item)}
+                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-brand-rust/10 hover:text-brand-rust"
+                        title="Xóa"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -378,9 +314,9 @@ function LibraryContent() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`Xóa nội dung "${deleteTarget?.external_id}"?`}
-        description="Câu hỏi này cùng lịch sử ôn tập FSRS tương ứng sẽ bị xóa vĩnh viễn."
-        confirmLabel="Xóa nội dung"
+        title={`Xóa "${deleteTarget?.external_id}"?`}
+        description="Câu hỏi và lịch sử ôn tập của nó sẽ bị xóa vĩnh viễn."
+        confirmLabel="Xóa"
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
@@ -391,11 +327,7 @@ function LibraryContent() {
 
 export default function LibraryPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
-      }
-    >
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}>
       <LibraryContent />
     </Suspense>
   );

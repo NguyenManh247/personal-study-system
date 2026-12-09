@@ -3,12 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  CalendarClock,
-  CheckCircle2,
-  RefreshCw,
-  Upload,
-} from "lucide-react";
+import { CalendarClock, CheckCircle2, RefreshCw, Upload } from "lucide-react";
 import {
   ActiveRecallCard,
   ReviewQueueCard,
@@ -65,10 +60,7 @@ function ReviewContent() {
   const [aiAvailable, setAiAvailable] = useState(false);
   const cardStartRef = useRef<number>(Date.now());
 
-  const loadQueue = async (
-    targetSubject = subjectId,
-    targetMode = mode
-  ) => {
+  const loadQueue = async (targetSubject = subjectId, targetMode = mode) => {
     setLoading(true);
     try {
       const qs = new URLSearchParams({
@@ -80,7 +72,7 @@ function ReviewContent() {
         fetch("/api/health", { cache: "no-store" }),
       ]);
       const qJson = await qRes.json();
-      if (!qRes.ok) throw new Error(qJson.error || "Không tải được hàng đợi ôn tập");
+      if (!qRes.ok) throw new Error(qJson.error);
       setData(qJson);
       setQueue(qJson.queue || []);
       setCompletedCount(0);
@@ -94,10 +86,7 @@ function ReviewContent() {
         );
       }
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Lỗi tải hàng đợi ôn tập",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Lỗi tải thẻ", "error");
     } finally {
       setLoading(false);
     }
@@ -124,7 +113,7 @@ function ReviewContent() {
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Lưu đánh giá thất bại");
+      if (!res.ok) throw new Error(json.error);
 
       setCompletedCount((c) => c + 1);
       setSessionRatings((prev) => ({
@@ -132,24 +121,16 @@ function ReviewContent() {
         [rating]: (prev[rating] || 0) + 1,
       }));
 
-      // Advance queue; if rated Again (1), push card to the end of this session for reinforcement
       setQueue((prev) => {
         const rest = prev.slice(1);
         if (rating === 1) {
-          const updatedCard: ReviewQueueCard = {
-            ...currentCard,
-            ...json.card,
-          };
-          return [...rest, updatedCard];
+          return [...rest, { ...currentCard, ...json.card }];
         }
         return rest;
       });
       cardStartRef.current = Date.now();
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Lỗi lưu đánh giá FSRS",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Lỗi lưu", "error");
     } finally {
       setSubmitting(false);
     }
@@ -162,41 +143,31 @@ function ReviewContent() {
       : 100;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {/* Header & Controls */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Ôn tập hôm nay</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Active Recall kết hợp thuật toán FSRS tự động tối ưu khoảng thời gian ghi nhớ.
-          </p>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Ôn hôm nay</h1>
         {data && (
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-lg border border-border bg-card px-3 py-1.5">
-              Ôn hôm nay:{" "}
-              <strong>
-                {data.counts.reviewsDoneToday}/{data.counts.maxReviewsPerDay}
-              </strong>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>
+              Ôn: <strong className="text-foreground">{data.counts.reviewsDoneToday}/{data.counts.maxReviewsPerDay}</strong>
             </span>
-            <span className="rounded-lg border border-border bg-card px-3 py-1.5">
-              Mới hôm nay:{" "}
-              <strong>
-                {data.counts.newDoneToday}/{data.counts.maxNewPerDay}
-              </strong>
+            <span>·</span>
+            <span>
+              Mới: <strong className="text-foreground">{data.counts.newDoneToday}/{data.counts.maxNewPerDay}</strong>
             </span>
           </div>
         )}
       </div>
 
-      {/* Filter Bar */}
-      <div className="card-surface flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Compact Filter Bar */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {(
             [
               ["all", `Tổng hợp (${(data?.counts.dueAllowed || 0) + (data?.counts.newAllowed || 0)})`],
               ["due", `Đến hạn (${data?.counts.dueTotal || 0})`],
-              ["new", `Nội dung mới (${data?.counts.newTotal || 0})`],
+              ["new", `Mới (${data?.counts.newTotal || 0})`],
               ["weak", `Hay quên (${data?.counts.weakTotal || 0})`],
             ] as const
           ).map(([m, label]) => (
@@ -204,10 +175,10 @@ function ReviewContent() {
               key={m}
               type="button"
               onClick={() => setMode(m)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-colors ${
                 mode === m
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-brand-teal text-white dark:bg-brand-cyan dark:text-brand-deep"
+                  : "border border-border bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
               {label}
@@ -218,40 +189,34 @@ function ReviewContent() {
         <select
           value={subjectId}
           onChange={(e) => setSubjectId(e.target.value)}
-          className="input-field sm:w-56"
+          className="input-field sm:w-52"
         >
-          <option value="all">Tất cả môn học</option>
+          <option value="all">Tất cả môn</option>
           {(data?.bySubject || []).map((s) => (
             <option key={s.id} value={s.id}>
-              {s.code} — {s.name} ({s.dueCount} đến hạn, {s.newCount} mới)
+              {s.code} ({s.dueCount}/{s.newCount})
             </option>
           ))}
         </select>
       </div>
 
-      {/* Progress bar */}
+      {/* Slim Progress */}
       {!loading && (completedCount > 0 || totalRemaining > 0) && (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>
-              Đã đánh giá trong phiên: <strong className="text-foreground">{completedCount}</strong>
-            </span>
-            <span>
-              Còn lại: <strong className="text-foreground">{totalRemaining}</strong> thẻ
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="flex items-center gap-3">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full bg-primary transition-all"
+              className="h-full bg-brand-cyan transition-all"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
+          <span className="text-xs text-muted-foreground">
+            {completedCount}/{completedCount + totalRemaining}
+          </span>
         </div>
       )}
 
-      {/* Main Review Area */}
       {loading ? (
-        <div className="h-80 animate-pulse rounded-xl bg-muted" />
+        <div className="h-72 animate-pulse rounded-2xl bg-muted" />
       ) : currentCard ? (
         <ActiveRecallCard
           card={currentCard}
@@ -261,66 +226,47 @@ function ReviewContent() {
         />
       ) : completedCount > 0 ? (
         <div className="card-surface p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-            <CheckCircle2 className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-xl font-bold">
-            Xuất sắc! Bạn đã hoàn thành phiên ôn tập
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Bạn đã hoàn thành {completedCount} lượt đánh giá FSRS. Hệ thống đã tự động lập lịch ôn tiếp theo.
-          </p>
-
-          <div className="mx-auto mt-5 grid max-w-md grid-cols-4 gap-2 text-xs">
-            <div className="rounded-lg bg-red-50 p-2.5 dark:bg-red-950/40">
-              <p className="font-semibold text-red-600">{sessionRatings[1]}</p>
-              <p className="text-muted-foreground">Again</p>
+          <CheckCircle2 className="mx-auto h-10 w-10 text-brand-cyan" />
+          <h2 className="mt-3 text-lg font-bold">Hoàn thành phiên ôn!</h2>
+          <div className="mx-auto mt-4 grid max-w-xs grid-cols-4 gap-2 text-xs">
+            <div className="rounded-xl bg-brand-rust/10 p-2 text-brand-rust">
+              <p className="font-bold">{sessionRatings[1]}</p>
+              <p>Again</p>
             </div>
-            <div className="rounded-lg bg-amber-50 p-2.5 dark:bg-amber-950/40">
-              <p className="font-semibold text-amber-600">{sessionRatings[2]}</p>
-              <p className="text-muted-foreground">Hard</p>
+            <div className="rounded-xl bg-amber-500/10 p-2 text-amber-700 dark:text-amber-300">
+              <p className="font-bold">{sessionRatings[2]}</p>
+              <p>Hard</p>
             </div>
-            <div className="rounded-lg bg-emerald-50 p-2.5 dark:bg-emerald-950/40">
-              <p className="font-semibold text-emerald-600">{sessionRatings[3]}</p>
-              <p className="text-muted-foreground">Good</p>
+            <div className="rounded-xl bg-brand-cyan/15 p-2 text-brand-teal dark:text-brand-ice">
+              <p className="font-bold">{sessionRatings[3]}</p>
+              <p>Good</p>
             </div>
-            <div className="rounded-lg bg-blue-50 p-2.5 dark:bg-blue-950/40">
-              <p className="font-semibold text-blue-600">{sessionRatings[4]}</p>
-              <p className="text-muted-foreground">Easy</p>
+            <div className="rounded-xl bg-brand-ice/40 p-2 text-brand-deep dark:bg-brand-teal/50 dark:text-brand-ice">
+              <p className="font-bold">{sessionRatings[4]}</p>
+              <p>Easy</p>
             </div>
           </div>
-
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex justify-center gap-2.5">
             <button
               onClick={() => loadQueue(subjectId, mode)}
-              className="btn-secondary"
+              className="btn-secondary text-xs"
             >
-              <RefreshCw className="h-4 w-4" />
-              Kiểm tra thêm thẻ
+              <RefreshCw className="h-3.5 w-3.5" />
+              Làm mới
             </button>
-            <Link href="/" className="btn-primary">
-              Về Dashboard
+            <Link href="/" className="btn-primary text-xs">
+              Tổng quan
             </Link>
           </div>
         </div>
       ) : (
         <div className="card-surface p-10 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <CalendarClock className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-base font-semibold">
-            Không có thẻ nào cần ôn ở chế độ này
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Bạn đã hoàn thành hết các thẻ đến hạn (hoặc chưa import câu hỏi cho môn đã chọn).
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+          <CalendarClock className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-3 text-sm font-medium">Không còn thẻ cần ôn</p>
+          <div className="mt-4 flex justify-center gap-2">
             <Link href="/library?tab=import" className="btn-primary text-xs">
-              <Upload className="h-4 w-4" />
-              Import thêm câu hỏi
-            </Link>
-            <Link href="/subjects" className="btn-secondary text-xs">
-              Xem các môn học
+              <Upload className="h-3.5 w-3.5" />
+              Import câu hỏi
             </Link>
           </div>
         </div>
@@ -331,7 +277,7 @@ function ReviewContent() {
 
 export default function ReviewPage() {
   return (
-    <Suspense fallback={<div className="h-80 animate-pulse rounded-xl bg-muted" />}>
+    <Suspense fallback={<div className="h-72 animate-pulse rounded-2xl bg-muted" />}>
       <ReviewContent />
     </Suspense>
   );

@@ -3,12 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  BookOpen,
   Layers,
   CalendarClock,
-  Sparkles,
   CheckCircle2,
-  Clock,
   Flame,
   ArrowRight,
   Upload,
@@ -60,210 +57,145 @@ export default function DashboardPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await fetch("/api/dashboard", { cache: "no-store" });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || "Không thể tải Dashboard");
-        setData(json);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Lỗi tải dữ liệu");
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    fetch("/api/dashboard", { cache: "no-store" })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (!ok) throw new Error(j.error || "Lỗi tải dữ liệu");
+        setData(j);
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : "Lỗi"))
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-8 w-56 animate-pulse rounded-lg bg-muted" />
+        <div className="h-8 w-40 animate-pulse rounded-xl bg-muted" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
-        <div className="h-64 animate-pulse rounded-xl bg-muted" />
+        <div className="h-64 animate-pulse rounded-2xl bg-muted" />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="card-surface p-6 text-sm text-red-600">
-        {error || "Không có dữ liệu Dashboard."}
+      <div className="card-surface p-6 text-sm text-brand-rust">
+        {error || "Không có dữ liệu."}
       </div>
     );
   }
 
   const { overview, subjects, dailyProgress } = data;
-  const totalTodayActionable = overview.dueToday + overview.newCards;
+  const totalToday = overview.dueToday + overview.newCards;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Tổng quan ôn thi</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Theo dõi tiến độ Active Recall và lịch lặp lại ngắt quãng FSRS theo dữ liệu thực tế.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
+    <div className="space-y-7">
+      {/* Minimal Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Tổng quan</h1>
+        <div className="flex items-center gap-2">
           <Link href="/library?tab=import" className="btn-secondary">
             <Upload className="h-4 w-4" />
-            Import dữ liệu
+            Import
           </Link>
           <Link href="/review" className="btn-primary">
             <CalendarClock className="h-4 w-4" />
-            Ôn tập ngay ({overview.dueToday})
+            Ôn ngay ({overview.dueToday})
           </Link>
         </div>
       </div>
 
-      {/* Primary KPI Grid */}
+      {/* 4 Clean KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Cần ôn hôm nay"
+          label="Cần ôn hôm nay"
           value={overview.dueToday}
-          subtitle={`${overview.newCards} nội dung mới chưa học`}
-          icon={<CalendarClock className="h-5 w-5 text-blue-600 dark:text-blue-400" />}
-          highlight={overview.dueToday > 0}
+          meta={`${overview.newCards} mới`}
+          icon={<CalendarClock className="h-4 w-4 text-brand-cyan" />}
+          accent="cyan"
         />
         <KpiCard
-          title="Tổng nội dung"
+          label="Kho câu hỏi"
           value={overview.totalItems}
-          subtitle={`${overview.totalSubjects} môn học • ${overview.totalCards} thẻ FSRS`}
-          icon={<Layers className="h-5 w-5 text-slate-600 dark:text-slate-300" />}
+          meta={`${overview.totalSubjects} môn`}
+          icon={<Layers className="h-4 w-4 text-brand-teal dark:text-brand-ice" />}
         />
         <KpiCard
-          title="Ghi nhớ ổn định"
+          label="Ghi nhớ ổn định"
           value={overview.stableCards}
-          subtitle={`Tỷ lệ ghi nhớ chung: ${overview.overallRetention}%`}
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />}
+          meta={`${overview.overallRetention}% nhớ`}
+          icon={<CheckCircle2 className="h-4 w-4 text-brand-cyan" />}
         />
         <KpiCard
-          title="Chuỗi ngày học"
+          label="Chuỗi ngày học"
           value={`${overview.studyStreak} ngày`}
-          subtitle={`Tổng thời gian: ${formatDuration(overview.totalStudySeconds)}`}
-          icon={<Flame className="h-5 w-5 text-amber-500" />}
+          meta={formatDuration(overview.totalStudySeconds)}
+          icon={<Flame className="h-4 w-4 text-brand-rust" />}
+          accent="rust"
         />
       </div>
 
-      {/* Secondary Mini Metrics */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card-surface flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <BookOpen className="h-4 w-4" />
-            <span>Tổng số môn học</span>
-          </div>
-          <span className="text-base font-semibold">{overview.totalSubjects}</span>
-        </div>
-        <div className="card-surface flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Sparkles className="h-4 w-4" />
-            <span>Thẻ mới chưa học</span>
-          </div>
-          <span className="text-base font-semibold">{overview.newCards}</span>
-        </div>
-        <div className="card-surface flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Clock className="h-4 w-4" />
-            <span>Tổng thời gian học</span>
-          </div>
-          <span className="text-base font-semibold">
-            {formatDuration(overview.totalStudySeconds)}
-          </span>
-        </div>
-      </div>
-
-      {/* B. Today Review Queue + C. Progress Chart */}
+      {/* Today Queue + 14-day Activity */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Today Review Queue */}
         <section className="card-surface flex flex-col p-5 lg:col-span-5">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">Ôn tập hôm nay</h2>
-              <p className="text-xs text-muted-foreground">
-                Thẻ đến hạn FSRS và nội dung mới theo từng môn
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold">Ôn tập hôm nay</h2>
             <Link
               href="/review"
-              className="shrink-0 whitespace-nowrap text-xs font-medium text-primary hover:underline"
+              className="shrink-0 whitespace-nowrap text-xs font-medium text-brand-cyan hover:underline"
             >
-              Mở tất cả
+              Tất cả
             </Link>
           </div>
 
-          <div className="mt-4 flex-1 space-y-2.5">
-            {subjects.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Chưa có môn học nào.
-              </p>
-            ) : (
-              subjects.map((s) => (
-                <div
-                  key={s.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-2.5 transition-colors hover:bg-muted/40"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: s.color }}
-                      />
-                      <span className="truncate text-sm font-medium">
-                        {s.name}
-                      </span>
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                        {s.code}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Đến hạn: <strong className="text-foreground">{s.due_cards}</strong> • Mới:{" "}
-                      <strong className="text-foreground">{s.new_cards}</strong>
-                    </p>
+          <div className="mt-4 flex-1 space-y-2">
+            {subjects.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 transition-colors hover:bg-muted/40"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    <span className="truncate text-sm font-medium">
+                      {s.name}
+                    </span>
                   </div>
-                  <Link
-                    href={`/review?subjectId=${s.id}`}
-                    className="btn-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
-                  >
-                    Ôn ngay
-                  </Link>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {s.due_cards} đến hạn · {s.new_cards} mới
+                  </p>
                 </div>
-              ))
-            )}
+                <Link
+                  href={`/review?subjectId=${s.id}`}
+                  className="btn-secondary shrink-0 whitespace-nowrap px-3 py-1 text-xs"
+                >
+                  Ôn
+                </Link>
+              </div>
+            ))}
           </div>
 
-          <div className="mt-4 border-t border-border pt-4">
-            <Link
-              href="/review"
-              className="btn-primary w-full justify-center"
-            >
-              Ôn tập tổng hợp hôm nay ({totalTodayActionable} thẻ)
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          <Link href="/review" className="btn-primary mt-4 w-full">
+            Ôn tổng hợp ({totalToday})
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </section>
 
-        {/* Progress Chart */}
         <section className="card-surface flex flex-col p-5 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-semibold">
-                Tiến độ ôn tập 14 ngày gần nhất
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Số lượt ôn tập mỗi ngày (dữ liệu thực tế từ hệ thống)
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold">14 ngày gần nhất</h2>
             <Link
               href="/stats"
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-xs font-medium text-brand-cyan hover:underline"
             >
-              Xem thống kê chi tiết
+              Thống kê
             </Link>
           </div>
 
@@ -271,7 +203,7 @@ export default function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={dailyProgress}
-                margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -294,19 +226,16 @@ export default function DashboardPage() {
                   contentStyle={{
                     backgroundColor: "hsl(var(--card))",
                     borderColor: "hsl(var(--border))",
-                    borderRadius: "0.5rem",
+                    borderRadius: "0.75rem",
                     fontSize: "12px",
                   }}
-                  formatter={(value: number, name: string) => [
-                    value,
-                    name === "reviewed" ? "Lượt ôn" : "Ghi nhớ",
-                  ]}
+                  formatter={(value: number) => [value, "Lượt ôn"]}
                 />
                 <Bar
                   dataKey="reviewed"
-                  fill="#2563eb"
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={28}
+                  fill="#0FA4AF"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={26}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -314,20 +243,15 @@ export default function DashboardPage() {
         </section>
       </div>
 
-      {/* A. Subject Cards */}
-      <section className="space-y-4">
+      {/* Subject Cards — Ultra Clean */}
+      <section className="space-y-3.5">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold">Danh sách môn học</h2>
-            <p className="text-xs text-muted-foreground">
-              Chọn một môn để xem chương học, luyện trắc nghiệm, thi thử hoặc học Active Recall
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold">Môn học</h2>
           <Link
             href="/subjects"
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-xs font-medium text-brand-cyan hover:underline"
           >
-            Quản lý môn học
+            Quản lý
           </Link>
         </div>
 
@@ -336,75 +260,54 @@ export default function DashboardPage() {
             <Link
               key={s.id}
               href={`/subjects/${s.id}`}
-              className="card-surface group flex flex-col justify-between p-5 transition-all hover:border-primary/40 hover:shadow-md"
+              className="card-surface group flex flex-col justify-between p-5 transition-all hover:border-brand-cyan/60 hover:shadow-md"
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-ice/40 px-2 py-0.5 text-xs font-semibold text-brand-deep dark:bg-brand-teal dark:text-brand-ice">
                     <span
-                      className="h-3 w-3 rounded-full"
+                      className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: s.color }}
                     />
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
-                      {s.code}
-                    </span>
-                  </div>
-                  <span className="rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {s.code}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
                     {FORMAT_LABELS[s.exam_format] || s.exam_format}
                   </span>
                 </div>
 
-                <h3 className="mt-3 text-base font-semibold group-hover:text-primary">
+                <h3 className="mt-3 text-base font-semibold group-hover:text-brand-cyan">
                   {s.name}
                 </h3>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-muted/50 px-2 py-1.5">
-                    <p className="text-sm font-semibold">{s.total_items}</p>
-                    <p className="text-[11px] text-muted-foreground">Nội dung</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/50 px-2 py-1.5">
-                    <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                      {s.due_cards}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">Đến hạn</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/50 px-2 py-1.5">
-                    <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">
-                      {s.stable_cards}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">Ổn định</p>
-                  </div>
+                <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span>{s.total_items} câu</span>
+                  <span>·</span>
+                  <span className="font-medium text-brand-cyan">
+                    {s.due_cards} đến hạn
+                  </span>
+                  {s.days_until_exam !== null && s.days_until_exam >= 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 font-medium text-brand-rust">
+                        <Calendar className="h-3 w-3" />
+                        {s.days_until_exam}d
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
-              <div className="mt-4 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Tiến độ đã học</span>
-                  <span className="font-medium">{s.mastery_percent}%</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${s.mastery_percent}%`,
-                      backgroundColor: s.color,
-                    }}
+                    className="h-full rounded-full bg-brand-cyan transition-all"
+                    style={{ width: `${s.mastery_percent}%` }}
                   />
                 </div>
-
-                {s.days_until_exam !== null && (
-                  <div className="flex items-center gap-1.5 pt-1 text-xs text-amber-600 dark:text-amber-400">
-                    <Calendar className="h-3.5 w-3.5" />
-                    <span>
-                      {s.days_until_exam > 0
-                        ? `Còn ${s.days_until_exam} ngày đến kỳ thi`
-                        : s.days_until_exam === 0
-                        ? "Ngày thi là hôm nay!"
-                        : `Đã qua ngày thi ${Math.abs(s.days_until_exam)} ngày`}
-                    </span>
-                  </div>
-                )}
+                <span className="text-xs font-medium text-muted-foreground">
+                  {s.mastery_percent}%
+                </span>
               </div>
             </Link>
           ))}
@@ -415,32 +318,38 @@ export default function DashboardPage() {
 }
 
 function KpiCard({
-  title,
+  label,
   value,
-  subtitle,
+  meta,
   icon,
-  highlight = false,
+  accent,
 }: {
-  title: string;
+  label: string;
   value: string | number;
-  subtitle: string;
+  meta: string;
   icon: React.ReactNode;
-  highlight?: boolean;
+  accent?: "cyan" | "rust";
 }) {
   return (
     <div
       className={`card-surface p-5 ${
-        highlight ? "border-primary/40 ring-1 ring-primary/10" : ""
+        accent === "cyan"
+          ? "border-brand-cyan/40"
+          : accent === "rust"
+          ? "border-brand-rust/30"
+          : ""
       }`}
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-muted-foreground">
-          {title}
+          {label}
         </span>
         {icon}
       </div>
-      <p className="mt-2.5 text-2xl font-bold tracking-tight">{value}</p>
-      <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        <p className="text-2xl font-bold tracking-tight">{value}</p>
+        <span className="text-xs text-muted-foreground">{meta}</span>
+      </div>
     </div>
   );
 }

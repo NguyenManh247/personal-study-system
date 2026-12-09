@@ -194,9 +194,9 @@ insert into public.user_settings (id) values (1) on conflict (id) do nothing;
 -- Seed 5 initial subjects (can be edited/deleted/added freely by the user)
 insert into public.subjects (code, name, exam_format, description, color)
 values
-  ('MKTDL', 'Marketing du lịch', 'multiple_choice', 'Ôn tập trắc nghiệm theo chương, đề thi thử 50 câu và FSRS cho câu sai.', '#2563eb'),
-  ('KTCT', 'Kinh tế chính trị', 'essay', 'Ôn tập tự luận bằng Active Recall (Điền khuyết & Trả lời ngắn) kết hợp FSRS.', '#059669'),
-  ('HVKH', 'Hành vi khách hàng', 'essay', 'Ôn tập tự luận bằng Active Recall (Điền khuyết & Trả lời ngắn) kết hợp FSRS.', '#d97706'),
-  ('QTTMĐT', 'Quản trị thương mại điện tử', 'essay', 'Ôn tập tự luận bằng Active Recall (Điền khuyết & Trả lời ngắn) kết hợp FSRS.', '#7c3aed'),
-  ('QTMKT', 'Quản trị Marketing', 'essay', 'Ôn tập tự luận bằng Active Recall (Điền khuyết & Trả lời ngắn) kết hợp FSRS.', '#e11d48')
+  ('MKTDL', 'Marketing du lịch', 'multiple_choice', '', '#0FA4AF'),
+  ('KTCT', 'Kinh tế chính trị', 'essay', '', '#024950'),
+  ('HVKH', 'Hành vi khách hàng', 'essay', '', '#964734'),
+  ('QTTMĐT', 'Quản trị thương mại điện tử', 'essay', '', '#003135'),
+  ('QTMKT', 'Quản trị Marketing', 'essay', '', '#2D7A82')
 on conflict (code) do nothing;

@@ -33,7 +33,7 @@ export function ConfirmDialog({
       <div className="card-surface w-full max-w-md p-6">
         <div className="flex items-start gap-3">
           {danger && (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-rust/15 text-brand-rust">
               <AlertTriangle className="h-5 w-5" />
             </div>
           )}

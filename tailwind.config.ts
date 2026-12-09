@@ -40,6 +40,13 @@ const config: Config = {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        brand: {
+          deep: "#003135",
+          teal: "#024950",
+          rust: "#964734",
+          cyan: "#0FA4AF",
+          ice: "#AFDDE5",
+        },
       },
       borderRadius: {
         lg: "0.75rem",

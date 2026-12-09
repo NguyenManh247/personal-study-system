@@ -7,7 +7,6 @@ import {
   Clock,
   CheckCircle2,
   CalendarClock,
-  BookOpen,
   AlertCircle,
   TrendingUp,
 } from "lucide-react";
@@ -85,11 +84,18 @@ interface StatsResponse {
 }
 
 const RANGES = [
-  { id: "7d", label: "7 ngày" },
-  { id: "30d", label: "30 ngày" },
-  { id: "90d", label: "90 ngày" },
-  { id: "all", label: "Toàn bộ thời gian" },
+  { id: "7d", label: "7N" },
+  { id: "30d", label: "30N" },
+  { id: "90d", label: "90N" },
+  { id: "all", label: "Tất cả" },
 ];
+
+const RATING_PALETTE: Record<number, string> = {
+  1: "#964734",
+  2: "#D98A4E",
+  3: "#0FA4AF",
+  4: "#024950",
+};
 
 export default function StatsPage() {
   const { showToast } = useToast();
@@ -98,45 +104,29 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/stats?range=${range}`, {
-          cache: "no-store",
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || "Không tải được thống kê");
-        setData(json);
-      } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Lỗi tải thống kê",
-          "error"
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
+    setLoading(true);
+    fetch(`/api/stats?range=${range}`, { cache: "no-store" })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (!ok) throw new Error(j.error);
+        setData(j);
+      })
+      .catch((err) => showToast(err instanceof Error ? err.message : "Lỗi", "error"))
+      .finally(() => setLoading(false));
   }, [range]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Thống kê học tập</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Phân tích hiệu quả ghi nhớ FSRS, thời gian học và các nội dung cần ưu tiên ôn lại.
-          </p>
-        </div>
-
-        <div className="inline-flex rounded-lg border border-border bg-card p-1 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Thống kê</h1>
+        <div className="inline-flex rounded-xl border border-border bg-card p-1 text-xs">
           {RANGES.map((r) => (
             <button
               key={r.id}
               onClick={() => setRange(r.id)}
-              className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+              className={`rounded-lg px-3 py-1 font-medium transition-colors ${
                 range === r.id
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-brand-teal text-white dark:bg-brand-cyan dark:text-brand-deep"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -148,63 +138,51 @@ export default function StatsPage() {
 
       {loading || !data ? (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl bg-muted" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-muted" />
             ))}
           </div>
-          <div className="h-72 animate-pulse rounded-xl bg-muted" />
+          <div className="h-64 animate-pulse rounded-2xl bg-muted" />
         </div>
       ) : (
         <>
-          {/* Summary KPIs */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <StatTile
-              icon={<BookOpen className="h-4 w-4 text-slate-500" />}
+              icon={<CheckCircle2 className="h-4 w-4 text-brand-cyan" />}
               label="Đã học"
               value={data.summary.totalLearned}
             />
             <StatTile
-              icon={<CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-              label="Đang ghi nhớ"
-              value={data.summary.totalRetaining}
-            />
-            <StatTile
-              icon={<CalendarClock className="h-4 w-4 text-blue-600" />}
+              icon={<CalendarClock className="h-4 w-4 text-brand-teal dark:text-brand-ice" />}
               label="Đến hạn"
               value={data.summary.totalDue}
             />
             <StatTile
-              icon={<TrendingUp className="h-4 w-4 text-indigo-600" />}
-              label="Tỷ lệ ghi nhớ"
+              icon={<TrendingUp className="h-4 w-4 text-brand-cyan" />}
+              label="Ghi nhớ"
               value={`${data.summary.overallRetention}%`}
             />
             <StatTile
-              icon={<Clock className="h-4 w-4 text-slate-500" />}
-              label="Thời gian học"
+              icon={<Clock className="h-4 w-4 text-muted-foreground" />}
+              label="Thời gian"
               value={formatDuration(data.summary.totalStudySeconds)}
             />
             <StatTile
-              icon={<Flame className="h-4 w-4 text-amber-500" />}
-              label="Chuỗi ngày học"
-              value={`${data.summary.studyStreak} ngày`}
+              icon={<Flame className="h-4 w-4 text-brand-rust" />}
+              label="Chuỗi ngày"
+              value={`${data.summary.studyStreak}d`}
             />
           </div>
 
-          {/* Daily Reviews & Retention Charts */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="card-surface p-5">
-              <h2 className="text-base font-semibold">
-                Số câu đã ôn theo ngày
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Tổng lượt trong kỳ: {data.summary.totalReviewsInRange}
-              </p>
-              <div className="mt-4 h-64 w-full">
+              <h2 className="text-sm font-semibold">Lượt ôn theo ngày</h2>
+              <div className="mt-4 h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={data.dailySeries}
-                    margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -213,13 +191,13 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       allowDecimals={false}
-                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -227,15 +205,15 @@ export default function StatsPage() {
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         borderColor: "hsl(var(--border))",
-                        borderRadius: "0.5rem",
+                        borderRadius: "0.75rem",
                         fontSize: "12px",
                       }}
                     />
                     <Bar
                       dataKey="reviews"
-                      name="Lượt ôn"
-                      fill="#2563eb"
-                      radius={[4, 4, 0, 0]}
+                      name="Lượt"
+                      fill="#0FA4AF"
+                      radius={[5, 5, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -243,17 +221,12 @@ export default function StatsPage() {
             </section>
 
             <section className="card-surface p-5">
-              <h2 className="text-base font-semibold">
-                Tỷ lệ ghi nhớ theo thời gian (%)
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Phần trăm lượt đánh giá Hard / Good / Easy trên tổng lượt mỗi ngày
-              </p>
-              <div className="mt-4 h-64 w-full">
+              <h2 className="text-sm font-semibold">Tỷ lệ ghi nhớ (%)</h2>
+              <div className="mt-4 h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={data.dailySeries}
-                    margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -262,13 +235,13 @@ export default function StatsPage() {
                     />
                     <XAxis
                       dataKey="label"
-                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
                       domain={[0, 100]}
-                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}
                     />
@@ -276,17 +249,17 @@ export default function StatsPage() {
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         borderColor: "hsl(var(--border))",
-                        borderRadius: "0.5rem",
+                        borderRadius: "0.75rem",
                         fontSize: "12px",
                       }}
-                      formatter={(val: number) => [`${val}%`, "Tỷ lệ ghi nhớ"]}
                     />
                     <Line
                       type="monotone"
                       dataKey="retentionRate"
-                      stroke="#10b981"
+                      name="Ghi nhớ %"
+                      stroke="#024950"
                       strokeWidth={2}
-                      dot={{ r: 2.5 }}
+                      dot={{ r: 2.5, fill: "#0FA4AF" }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -294,27 +267,24 @@ export default function StatsPage() {
             </section>
           </div>
 
-          {/* Rating Breakdown + 14-day Forecast */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="card-surface p-5">
-              <h2 className="text-base font-semibold">
-                Tỷ lệ đánh giá Again / Hard / Good / Easy
-              </h2>
-              <div className="mt-4 space-y-3.5">
+              <h2 className="text-sm font-semibold">Phân bố đánh giá</h2>
+              <div className="mt-4 space-y-3">
                 {data.ratingBreakdown.map((rb) => (
                   <div key={rb.rating} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium">{rb.name}</span>
+                    <div className="flex justify-between text-xs">
+                      <span>{rb.name}</span>
                       <span className="text-muted-foreground">
-                        <strong className="text-foreground">{rb.count}</strong> lượt ({rb.percent}%)
+                        {rb.count} ({rb.percent}%)
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full"
                         style={{
                           width: `${rb.percent}%`,
-                          backgroundColor: rb.color,
+                          backgroundColor: RATING_PALETTE[rb.rating] || rb.color,
                         }}
                       />
                     </div>
@@ -324,20 +294,13 @@ export default function StatsPage() {
             </section>
 
             <section className="card-surface p-5">
-              <h2 className="text-base font-semibold">
-                Dự báo khối lượng ôn tập 14 ngày tới (FSRS)
-              </h2>
-              <div className="mt-4 h-52 w-full">
+              <h2 className="text-sm font-semibold">Dự báo 14 ngày tới</h2>
+              <div className="mt-4 h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={data.forecast14d}
-                    margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                    margin={{ top: 4, right: 4, left: -24, bottom: 0 }}
                   >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      vertical={false}
-                      stroke="hsl(var(--border))"
-                    />
                     <XAxis
                       dataKey="label"
                       tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
@@ -354,15 +317,15 @@ export default function StatsPage() {
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         borderColor: "hsl(var(--border))",
-                        borderRadius: "0.5rem",
+                        borderRadius: "0.75rem",
                         fontSize: "12px",
                       }}
                     />
                     <Bar
                       dataKey="count"
-                      name="Thẻ cần ôn"
-                      fill="#6366f1"
-                      radius={[4, 4, 0, 0]}
+                      name="Thẻ"
+                      fill="#024950"
+                      radius={[5, 5, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -370,51 +333,26 @@ export default function StatsPage() {
             </section>
           </div>
 
-          {/* Subject Progress */}
           <section className="card-surface p-5">
-            <h2 className="text-base font-semibold">Tiến độ theo từng môn học</h2>
-            <div className="mt-4 space-y-4">
+            <h2 className="text-sm font-semibold">Tiến độ môn học</h2>
+            <div className="mt-4 space-y-3.5">
               {data.subjectProgress.map((sp) => (
                 <div key={sp.id} className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between text-xs">
                     <Link
                       href={`/subjects/${sp.id}`}
-                      className="flex items-center gap-2 font-semibold hover:text-primary"
+                      className="font-semibold hover:text-brand-cyan"
                     >
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: sp.color }}
-                      />
-                      <span>
-                        {sp.code} — {sp.name}
-                      </span>
+                      {sp.code} · {sp.name}
                     </Link>
-                    <div className="flex flex-wrap items-center gap-3 text-muted-foreground">
-                      <span>
-                        Đã học: <strong className="text-foreground">{sp.learnedCards}/{sp.totalCards}</strong>
-                      </span>
-                      <span>
-                        Ổn định: <strong className="text-emerald-600">{sp.stableCards}</strong>
-                      </span>
-                      <span>
-                        Ghi nhớ: <strong className="text-foreground">{sp.retentionRate}%</strong>
-                      </span>
-                      {sp.days_until_exam !== null && (
-                        <span className="text-amber-600 dark:text-amber-400">
-                          {sp.days_until_exam > 0
-                            ? `Còn ${sp.days_until_exam} ngày thi`
-                            : "Đã đến/qua ngày thi"}
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-muted-foreground">
+                      {sp.learnedCards}/{sp.totalCards} · {sp.retentionRate}% nhớ
+                    </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${sp.progressPercent}%`,
-                        backgroundColor: sp.color,
-                      }}
+                      className="h-full rounded-full bg-brand-cyan"
+                      style={{ width: `${sp.progressPercent}%` }}
                     />
                   </div>
                 </div>
@@ -422,71 +360,45 @@ export default function StatsPage() {
             </div>
           </section>
 
-          {/* Frequently Forgotten Cards */}
-          <section className="card-surface p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <AlertCircle className="h-4 w-4 text-red-500" />
-                  Nội dung thường xuyên bị quên
+          {data.frequentlyForgotten.length > 0 && (
+            <section className="card-surface p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+                  <AlertCircle className="h-4 w-4 text-brand-rust" />
+                  Nội dung hay quên
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Danh sách các thẻ có số lần quên (Lapses) cao nhất để bạn ưu tiên ôn tập
-                </p>
-              </div>
-              {data.frequentlyForgotten.length > 0 && (
-                <Link href="/review?mode=weak" className="btn-secondary text-xs">
-                  Ôn ngay các thẻ hay quên
+                <Link
+                  href="/review?mode=weak"
+                  className="text-xs font-medium text-brand-cyan hover:underline"
+                >
+                  Ôn ngay
                 </Link>
-              )}
-            </div>
-
-            {data.frequentlyForgotten.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                Chưa có nội dung nào bị đánh dấu quên.
-              </p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border text-muted-foreground">
-                    <tr>
-                      <th className="pb-2 pr-3">Môn</th>
-                      <th className="pb-2 pr-3">Nội dung</th>
-                      <th className="pb-2 pr-3">Quên</th>
-                      <th className="pb-2 pr-3">Stability</th>
-                      <th className="pb-2">Ôn tiếp</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.frequentlyForgotten.map((f) => (
-                      <tr key={f.cardId}>
-                        <td className="whitespace-nowrap py-2.5 pr-3">
-                          <span
-                            className="rounded px-2 py-0.5 font-semibold text-white"
-                            style={{ backgroundColor: f.subjectColor }}
-                          >
-                            {f.subjectCode}
-                          </span>
-                        </td>
-                        <td className="max-w-md py-2.5 pr-3">
-                          <p className="line-clamp-2 font-medium">{f.question}</p>
-                        </td>
-                        <td className="whitespace-nowrap py-2.5 pr-3 font-semibold text-red-600 dark:text-red-400">
-                          {f.lapses} lần
-                        </td>
-                        <td className="whitespace-nowrap py-2.5 pr-3 text-muted-foreground">
-                          {f.stability} ngày
-                        </td>
-                        <td className="whitespace-nowrap py-2.5 text-muted-foreground">
-                          {formatDateVN(f.due)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
-            )}
-          </section>
+              <div className="mt-3 space-y-2">
+                {data.frequentlyForgotten.map((f) => (
+                  <div
+                    key={f.cardId}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="mr-2 rounded bg-brand-deep px-1.5 py-0.5 text-[10px] font-semibold text-brand-ice">
+                        {f.subjectCode}
+                      </span>
+                      <span className="font-medium">{f.question}</span>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-semibold text-brand-rust">
+                        {f.lapses} lần
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {formatDateVN(f.due)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

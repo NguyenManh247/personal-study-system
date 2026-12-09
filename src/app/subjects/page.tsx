@@ -8,7 +8,6 @@ import {
   Trash2,
   Calendar,
   ArrowRight,
-  FileText,
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -16,20 +15,18 @@ import { useToast } from "@/components/ui/ToastProvider";
 import type { ExamFormat, SubjectSummary } from "@/types/study";
 
 const COLOR_PRESETS = [
-  "#2563eb",
-  "#059669",
-  "#d97706",
-  "#7c3aed",
-  "#e11d48",
-  "#0891b2",
-  "#4f46e5",
-  "#475569",
+  "#024950",
+  "#0FA4AF",
+  "#964734",
+  "#003135",
+  "#2D7A82",
+  "#B85D43",
 ];
 
 const FORMAT_LABELS: Record<ExamFormat, string> = {
   multiple_choice: "Trắc nghiệm",
-  essay: "Tự luận (Active Recall)",
-  mixed: "Kết hợp (Trắc nghiệm + Tự luận)",
+  essay: "Tự luận",
+  mixed: "Kết hợp",
 };
 
 export default function SubjectsPage() {
@@ -45,7 +42,7 @@ export default function SubjectsPage() {
   const [name, setName] = useState("");
   const [examFormat, setExamFormat] = useState<ExamFormat>("essay");
   const [description, setDescription] = useState("");
-  const [color, setColor] = useState("#2563eb");
+  const [color, setColor] = useState("#0FA4AF");
   const [examDate, setExamDate] = useState("");
   const [examNotes, setExamNotes] = useState("");
 
@@ -61,7 +58,7 @@ export default function SubjectsPage() {
       setSubjects(data.subjects || []);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Không tải được danh sách môn học",
+        err instanceof Error ? err.message : "Lỗi tải môn học",
         "error"
       );
     } finally {
@@ -79,7 +76,7 @@ export default function SubjectsPage() {
     setName("");
     setExamFormat("essay");
     setDescription("");
-    setColor("#2563eb");
+    setColor("#0FA4AF");
     setExamDate("");
     setExamNotes("");
     setModalOpen(true);
@@ -91,7 +88,7 @@ export default function SubjectsPage() {
     setName(s.name);
     setExamFormat(s.exam_format);
     setDescription(s.description || "");
-    setColor(s.color || "#2563eb");
+    setColor(s.color || "#0FA4AF");
     setExamDate(s.exam_date || "");
     setExamNotes(s.exam_notes || "");
     setModalOpen(true);
@@ -119,19 +116,13 @@ export default function SubjectsPage() {
         body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Lưu môn học thất bại");
+      if (!res.ok) throw new Error(data.error || "Lưu thất bại");
 
-      showToast(
-        editing ? "Đã cập nhật môn học." : "Đã thêm môn học mới.",
-        "success"
-      );
+      showToast(editing ? "Đã cập nhật." : "Đã thêm môn học.", "success");
       setModalOpen(false);
       await fetchSubjects();
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Lỗi khi lưu môn học",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Lỗi lưu", "error");
     } finally {
       setSaving(false);
     }
@@ -144,16 +135,12 @@ export default function SubjectsPage() {
       const res = await fetch(`/api/subjects/${deleteTarget.id}`, {
         method: "DELETE",
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Xóa môn học thất bại");
-      showToast(`Đã xóa môn ${deleteTarget.name}.`, "success");
+      if (!res.ok) throw new Error("Xóa thất bại");
+      showToast(`Đã xóa ${deleteTarget.code}.`, "success");
       setDeleteTarget(null);
       await fetchSubjects();
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Lỗi khi xóa môn học",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Lỗi xóa", "error");
     } finally {
       setDeleting(false);
     }
@@ -161,30 +148,23 @@ export default function SubjectsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Các môn học</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Quản lý không gian ôn tập, hình thức thi và lịch thi cho từng môn.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight">Môn học</h1>
         <button onClick={openCreate} className="btn-primary">
           <Plus className="h-4 w-4" />
-          Thêm môn học mới
+          Thêm môn
         </button>
       </div>
 
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-56 animate-pulse rounded-xl bg-muted" />
+            <div key={i} className="h-44 animate-pulse rounded-2xl bg-muted" />
           ))}
         </div>
       ) : subjects.length === 0 ? (
-        <div className="card-surface p-10 text-center">
-          <p className="text-sm text-muted-foreground">
-            Chưa có môn học nào. Hãy thêm môn học đầu tiên của bạn.
-          </p>
+        <div className="card-surface p-10 text-center text-sm text-muted-foreground">
+          Chưa có môn học.
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -194,31 +174,31 @@ export default function SubjectsPage() {
               className="card-surface flex flex-col justify-between p-5"
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: s.color }}
-                    />
-                    <span className="rounded bg-muted px-2 py-0.5 text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-ice/40 px-2 py-0.5 text-xs font-semibold text-brand-deep dark:bg-brand-teal dark:text-brand-ice">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                      />
                       {s.code}
                     </span>
-                    <span className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {FORMAT_LABELS[s.exam_format]}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5">
                     <button
                       onClick={() => openEdit(s)}
-                      className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title="Sửa môn học"
+                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      title="Sửa"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => setDeleteTarget(s)}
-                      className="rounded-md p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950"
-                      title="Xóa môn học"
+                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-brand-rust/10 hover:text-brand-rust"
+                      title="Xóa"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -227,71 +207,48 @@ export default function SubjectsPage() {
 
                 <Link
                   href={`/subjects/${s.id}`}
-                  className="mt-3 block text-base font-semibold hover:text-primary"
+                  className="mt-3 block text-base font-semibold hover:text-brand-cyan"
                 >
                   {s.name}
                 </Link>
-                {s.description && (
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                    {s.description}
-                  </p>
-                )}
 
-                <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-                  <div className="rounded-lg bg-muted/50 py-1.5">
-                    <p className="text-sm font-semibold">{s.chapters_count}</p>
-                    <p className="text-[10px] text-muted-foreground">Chương</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/50 py-1.5">
-                    <p className="text-sm font-semibold">{s.total_items}</p>
-                    <p className="text-[10px] text-muted-foreground">Câu hỏi</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/50 py-1.5">
-                    <p className="text-sm font-semibold text-blue-600 dark:text-blue-400">
-                      {s.due_cards}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">Đến hạn</p>
-                  </div>
-                  <div className="rounded-lg bg-muted/50 py-1.5">
-                    <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
-                      {s.new_cards}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">Mới</p>
-                  </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span>{s.chapters_count} chương</span>
+                  <span>·</span>
+                  <span>{s.total_items} câu</span>
+                  <span>·</span>
+                  <span className="font-medium text-brand-cyan">
+                    {s.due_cards} đến hạn
+                  </span>
+                  {s.mock_exam_count > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>{s.mock_exam_count} đề thi</span>
+                    </>
+                  )}
                 </div>
 
-                {s.mock_exam_count > 0 && (
-                  <div className="mt-2.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <FileText className="h-3.5 w-3.5" />
-                    <span>{s.mock_exam_count} bộ đề thi thử</span>
-                  </div>
-                )}
-
                 {s.days_until_exam !== null && (
-                  <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-rust">
                     <Calendar className="h-3.5 w-3.5" />
-                    <span>
-                      Ngày thi: {s.exam_date} (
-                      {s.days_until_exam > 0
-                        ? `còn ${s.days_until_exam} ngày`
-                        : s.days_until_exam === 0
-                        ? "hôm nay"
-                        : `đã qua ${Math.abs(s.days_until_exam)} ngày`}
-                      )
-                    </span>
-                  </div>
+                    {s.days_until_exam > 0
+                      ? `Thi sau ${s.days_until_exam} ngày`
+                      : s.days_until_exam === 0
+                      ? "Thi hôm nay"
+                      : `Đã thi (${s.exam_date})`}
+                  </p>
                 )}
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-border pt-3.5">
+              <div className="mt-5 flex items-center justify-between border-t border-border pt-3">
                 <span className="text-xs text-muted-foreground">
-                  Tiến độ: <strong className="text-foreground">{s.mastery_percent}%</strong>
+                  {s.mastery_percent}% hoàn thành
                 </span>
                 <Link
                   href={`/subjects/${s.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-teal hover:text-brand-cyan dark:text-brand-cyan"
                 >
-                  Vào môn học
+                  Mở
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -300,44 +257,43 @@ export default function SubjectsPage() {
         </div>
       )}
 
-      {/* Create / Edit Subject Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="card-surface w-full max-w-lg p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-deep/60 p-4 backdrop-blur-sm">
+          <div className="card-surface w-full max-w-md p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
-                {editing ? "Chỉnh sửa môn học" : "Thêm môn học mới"}
+                {editing ? "Sửa môn học" : "Thêm môn học"}
               </h2>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-md p-1 hover:bg-muted"
+                className="rounded-lg p-1 hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="mt-4 space-y-4">
+            <form onSubmit={handleSave} className="mt-4 space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-xs text-muted-foreground">
                     Mã môn *
                   </label>
                   <input
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
-                    placeholder="VD: MKTDL"
+                    placeholder="MKTDL"
                     className="input-field uppercase"
                     required
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Tên môn học *
+                  <label className="mb-1 block text-xs text-muted-foreground">
+                    Tên môn *
                   </label>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="VD: Marketing du lịch"
+                    placeholder="Marketing du lịch"
                     className="input-field"
                     required
                   />
@@ -346,7 +302,7 @@ export default function SubjectsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-1 block text-xs text-muted-foreground">
                     Hình thức thi
                   </label>
                   <select
@@ -355,13 +311,13 @@ export default function SubjectsPage() {
                     className="input-field"
                   >
                     <option value="multiple_choice">Trắc nghiệm</option>
-                    <option value="essay">Tự luận (Active Recall)</option>
+                    <option value="essay">Tự luận</option>
                     <option value="mixed">Kết hợp</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Ngày thi (tùy chọn)
+                  <label className="mb-1 block text-xs text-muted-foreground">
+                    Ngày thi
                   </label>
                   <input
                     type="date"
@@ -373,32 +329,8 @@ export default function SubjectsPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Mô tả ngắn
-                </label>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Ghi chú phạm vi ôn tập..."
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Ghi chú kỳ thi
-                </label>
-                <input
-                  value={examNotes}
-                  onChange={(e) => setExamNotes(e.target.value)}
-                  placeholder="VD: Thi 60 phút, không dùng tài liệu..."
-                  className="input-field"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Màu nhận diện
+                <label className="mb-1.5 block text-xs text-muted-foreground">
+                  Màu đại diện
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {COLOR_PRESETS.map((c) => (
@@ -417,7 +349,7 @@ export default function SubjectsPage() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -426,7 +358,7 @@ export default function SubjectsPage() {
                   Hủy
                 </button>
                 <button type="submit" disabled={saving} className="btn-primary">
-                  {saving ? "Đang lưu..." : editing ? "Lưu thay đổi" : "Tạo môn học"}
+                  {saving ? "Đang lưu..." : "Lưu"}
                 </button>
               </div>
             </form>
@@ -436,9 +368,9 @@ export default function SubjectsPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title={`Xóa môn học "${deleteTarget?.name}"?`}
-        description="Toàn bộ chương, câu hỏi, đề thi thử và lịch sử ôn tập thuộc môn này sẽ bị xóa vĩnh viễn. Hãy sao lưu dữ liệu trước nếu cần."
-        confirmLabel="Xóa môn học"
+        title={`Xóa môn ${deleteTarget?.name}?`}
+        description="Toàn bộ câu hỏi, đề thi và lịch sử FSRS của môn này sẽ bị xóa."
+        confirmLabel="Xóa"
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}

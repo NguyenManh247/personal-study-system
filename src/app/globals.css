@@ -4,31 +4,32 @@
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222 47% 11%;
+    /* Brand Palette: #003135, #024950, #964734, #0FA4AF, #AFDDE5 */
+    --background: 189 45% 97%;
+    --foreground: 185 100% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --border: 214 32% 91%;
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    --accent: 210 40% 95%;
-    --accent-foreground: 222 47% 11%;
+    --card-foreground: 185 100% 10%;
+    --muted: 189 44% 93%;
+    --muted-foreground: 186 24% 38%;
+    --border: 189 38% 86%;
+    --primary: 185 95% 16%;
+    --primary-foreground: 189 60% 97%;
+    --accent: 184 84% 37%;
+    --accent-foreground: 0 0% 100%;
   }
 
   .dark {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 96%;
-    --card: 222 41% 11%;
-    --card-foreground: 210 40% 96%;
-    --muted: 217 33% 16%;
-    --muted-foreground: 215 20% 65%;
-    --border: 217 30% 20%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --accent: 217 33% 18%;
-    --accent-foreground: 210 40% 96%;
+    --background: 185 100% 8%;
+    --foreground: 189 45% 95%;
+    --card: 185 95% 12%;
+    --card-foreground: 189 45% 95%;
+    --muted: 185 75% 16%;
+    --muted-foreground: 189 35% 72%;
+    --border: 185 55% 21%;
+    --primary: 184 84% 37%;
+    --primary-foreground: 185 100% 8%;
+    --accent: 185 95% 16%;
+    --accent-foreground: 189 51% 85%;
   }
 
   * {
@@ -43,22 +44,22 @@
 
 @layer components {
   .card-surface {
-    @apply rounded-xl border border-border bg-card text-card-foreground shadow-sm;
+    @apply rounded-2xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(0,49,53,0.04)];
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-teal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-deep dark:bg-brand-cyan dark:text-brand-deep dark:hover:bg-brand-ice disabled:pointer-events-none disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:border-brand-cyan/50 hover:bg-muted/70 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-rust px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90 disabled:pointer-events-none disabled:opacity-50;
   }
 
   .input-field {
-    @apply w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50;
+    @apply w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-brand-cyan focus:outline-none focus:ring-2 focus:ring-brand-cyan/20 disabled:opacity-50;
   }
 }

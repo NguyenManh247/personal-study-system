@@ -47,20 +47,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm shadow-lg transition-all ${
               t.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
+                ? "border-brand-cyan/40 bg-card text-foreground"
                 : t.type === "error"
-                ? "border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+                ? "border-brand-rust/40 bg-brand-rust text-white"
                 : "border-border bg-card text-foreground"
             }`}
           >
             {t.type === "success" && (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-cyan" />
             )}
             {t.type === "error" && (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-white" />
             )}
             {t.type === "info" && (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-teal dark:text-brand-ice" />
             )}
             <span className="flex-1 leading-snug">{t.message}</span>
             <button
