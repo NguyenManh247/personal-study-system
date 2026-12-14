@@ -174,3 +174,39 @@ export async function POST(req: Request) {
     return handleApiError(err);
   }
 }
+
+const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1, "Cần chọn ít nhất 1 câu hỏi").max(500),
+});
+
+export async function DELETE(req: Request) {
+  const guard = await guardApiRequest();
+  if (guard) return guard;
+
+  try {
+    const body = await req.json();
+    const parsed = bulkDeleteSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Danh sách câu hỏi cần xóa không hợp lệ." },
+        { status: 400 }
+      );
+    }
+
+    const sb = getSupabaseAdmin();
+    const { data, error } = await sb
+      .from("study_items")
+      .delete()
+      .in("id", parsed.data.ids)
+      .select("id");
+
+    if (error) throw error;
+
+    return NextResponse.json({
+      ok: true,
+      deletedCount: data?.length ?? 0,
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

@@ -45,6 +45,10 @@ function LibraryContent() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Multi-select bulk delete state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StudyItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<StudyItem | null>(null);
@@ -73,6 +77,7 @@ function LibraryContent() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setItems(data.items || []);
+      setSelectedIds([]);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Lỗi tải kho", "error");
     } finally {
@@ -103,6 +108,23 @@ function LibraryContent() {
     return () => clearTimeout(t);
   }, [subjectFilter, chapterFilter, typeFilter, searchQuery]);
 
+  const selectedSet = new Set(selectedIds);
+  const allSelected = items.length > 0 && selectedIds.length === items.length;
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(items.map((i) => i.id));
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -116,6 +138,31 @@ function LibraryContent() {
       await loadItems();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Lỗi xóa", "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/items", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Xóa hàng loạt thất bại");
+      showToast(`Đã xóa ${data.deletedCount} câu hỏi.`, "success");
+      setBulkDeleteOpen(false);
+      setSelectedIds([]);
+      await loadItems();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Lỗi xóa hàng loạt",
+        "error"
+      );
     } finally {
       setDeleting(false);
     }
@@ -236,6 +283,45 @@ function LibraryContent() {
             </select>
           </div>
 
+          {/* Bulk Selection Bar */}
+          {!loading && items.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-2.5 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-medium">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={toggleSelectAll}
+                  className="h-4 w-4 rounded accent-[#024950]"
+                />
+                <span>
+                  {allSelected
+                    ? `Đã chọn tất cả (${items.length})`
+                    : `Chọn tất cả (${items.length})`}
+                </span>
+              </label>
+
+              {selectedIds.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="btn-secondary px-2.5 py-1 text-xs"
+                  >
+                    Bỏ chọn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBulkDeleteOpen(true)}
+                    className="btn-danger px-3 py-1 text-xs"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Xóa {selectedIds.length} câu
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {loading ? (
             <div className="space-y-2.5">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -255,50 +341,68 @@ function LibraryContent() {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {items.map((item) => (
-                <div key={item.id} className="card-surface p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                        {item.subject && (
-                          <span className="rounded-md bg-brand-deep px-1.5 py-0.5 font-semibold text-brand-ice">
-                            {item.subject.code}
+              {items.map((item) => {
+                const isSelected = selectedSet.has(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`card-surface p-4 transition-colors ${
+                      isSelected ? "border-brand-cyan bg-brand-ice/15 dark:bg-brand-teal/25" : ""
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleSelect(item.id)}
+                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded accent-[#024950]"
+                        aria-label={`Chọn ${item.external_id}`}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                          {item.subject && (
+                            <span className="rounded-md bg-brand-deep px-1.5 py-0.5 font-semibold text-brand-ice">
+                              {item.subject.code}
+                            </span>
+                          )}
+                          <span>{TYPE_LABELS[item.item_type] || item.item_type}</span>
+                          {item.chapter && <span>· {item.chapter.name}</span>}
+                          <span className="font-mono opacity-70">
+                            {item.external_id}
                           </span>
-                        )}
-                        <span>{TYPE_LABELS[item.item_type] || item.item_type}</span>
-                        {item.chapter && <span>· {item.chapter.name}</span>}
-                        <span className="font-mono opacity-70">
-                          {item.external_id}
-                        </span>
+                        </div>
+                        <p className="mt-2 text-sm font-medium leading-relaxed">
+                          {item.item_type === "cloze"
+                            ? renderClozePlainText(
+                                item.question,
+                                item.cloze_answers
+                              )
+                            : item.question}
+                        </p>
                       </div>
-                      <p className="mt-2 text-sm font-medium leading-relaxed">
-                        {item.item_type === "cloze"
-                          ? renderClozePlainText(item.question, item.cloze_answers)
-                          : item.question}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        onClick={() => {
-                          setEditingItem(item);
-                          setFormOpen(true);
-                        }}
-                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Sửa"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        onClick={() => setDeleteTarget(item)}
-                        className="rounded-lg p-1.5 text-muted-foreground hover:bg-brand-rust/10 hover:text-brand-rust"
-                        title="Xóa"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          onClick={() => {
+                            setEditingItem(item);
+                            setFormOpen(true);
+                          }}
+                          className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          title="Sửa"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(item)}
+                          className="rounded-lg p-1.5 text-muted-foreground hover:bg-brand-rust/10 hover:text-brand-rust"
+                          title="Xóa"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -320,6 +424,16 @@ function LibraryContent() {
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Xóa ${selectedIds.length} câu hỏi đã chọn?`}
+        description={`Toàn bộ ${selectedIds.length} câu hỏi này cùng lịch sử ôn tập FSRS của chúng sẽ bị xóa vĩnh viễn và không thể hoàn tác.`}
+        confirmLabel={`Xóa ${selectedIds.length} câu`}
+        loading={deleting}
+        onConfirm={handleBulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
       />
     </div>
   );

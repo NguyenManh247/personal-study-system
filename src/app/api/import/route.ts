@@ -15,7 +15,7 @@ const importRequestSchema = z.object({
   fallbackChapter: z.string().optional(),
   fallbackType: z.string().optional(),
   skipDuplicates: z.boolean().optional().default(false),
-  // Optional overrides when importing CSV as a Mock Exam directly
+  duplicateStrategy: z.enum(["block", "skip", "overwrite"]).optional(),
   mockExamOverride: z
     .object({
       external_id: z.string().trim().min(1),
@@ -50,8 +50,12 @@ export async function POST(req: Request) {
       fallbackChapter,
       fallbackType,
       skipDuplicates,
+      duplicateStrategy,
       mockExamOverride,
     } = parsedReq.data;
+
+    const strategy: "block" | "skip" | "overwrite" =
+      duplicateStrategy ?? (skipDuplicates ? "skip" : "block");
 
     const bundle = parseImportPayload(
       content,
@@ -75,14 +79,13 @@ export async function POST(req: Request) {
 
     const issues: ImportValidationIssue[] = [...bundle.issues];
 
-    // Check unknown subject codes
     for (const item of bundle.items) {
       if (!subjectByCode.has(item.subject_code.toUpperCase())) {
         issues.push({
           rowNumber: item.rowNumber,
           external_id: item.external_id,
           severity: "error",
-          message: `Mã môn '${item.subject_code}' chưa tồn tại trong hệ thống. Hãy tạo môn học trước hoặc sửa mã môn.`,
+          message: `Mã môn '${item.subject_code}' chưa tồn tại trong hệ thống.`,
         });
       }
     }
@@ -101,31 +104,34 @@ export async function POST(req: Request) {
 
     // Check duplicate external_ids already in DB
     const candidateIds = bundle.items.map((i) => i.external_id);
-    const existingIdSet = new Set<string>();
+    const existingByExternalId = new Map<
+      string,
+      { id: string; external_id: string; subject_id: string; item_type: string }
+    >();
     if (candidateIds.length > 0) {
       const { data: existingRows, error: exErr } = await sb
         .from("study_items")
-        .select("external_id")
+        .select("id, external_id, subject_id, item_type")
         .in("external_id", candidateIds);
       if (exErr) throw exErr;
       for (const r of existingRows || []) {
-        existingIdSet.add(r.external_id);
+        existingByExternalId.set(r.external_id, r);
       }
     }
 
     for (const item of bundle.items) {
-      if (existingIdSet.has(item.external_id)) {
+      if (existingByExternalId.has(item.external_id)) {
         issues.push({
           rowNumber: item.rowNumber,
           external_id: item.external_id,
           severity: "duplicate_in_db",
-          message: `Mã ID '${item.external_id}' đã tồn tại trong kho dữ liệu (không tự ý ghi đè).`,
+          message: `Mã ID '${item.external_id}' đã tồn tại trong kho.`,
         });
       }
     }
 
     // Check duplicate mock exam ID
-    let mockExamExists = false;
+    let existingMockExam: { id: string; external_id: string } | null = null;
     if (mockExamMeta) {
       const { data: exExam } = await sb
         .from("mock_exams")
@@ -133,12 +139,12 @@ export async function POST(req: Request) {
         .eq("external_id", mockExamMeta.external_id)
         .maybeSingle();
       if (exExam) {
-        mockExamExists = true;
+        existingMockExam = exExam;
         issues.push({
           rowNumber: 0,
           external_id: mockExamMeta.external_id,
           severity: "duplicate_in_db",
-          message: `Mã đề thi thử '${mockExamMeta.external_id}' đã tồn tại trong hệ thống.`,
+          message: `Mã đề thi thử '${mockExamMeta.external_id}' đã tồn tại.`,
         });
       }
     }
@@ -151,7 +157,14 @@ export async function POST(req: Request) {
       [...hardErrors, ...dupesInFile].map((i) => i.rowNumber)
     );
     const validNewItems = bundle.items.filter(
-      (i) => !errorRowNums.has(i.rowNumber) && !existingIdSet.has(i.external_id)
+      (i) =>
+        !errorRowNums.has(i.rowNumber) &&
+        !existingByExternalId.has(i.external_id)
+    );
+    const duplicateDbItems = bundle.items.filter(
+      (i) =>
+        !errorRowNums.has(i.rowNumber) &&
+        existingByExternalId.has(i.external_id)
     );
 
     if (mode === "preview") {
@@ -162,6 +175,7 @@ export async function POST(req: Request) {
           errorCount: hardErrors.length,
           duplicateInFileCount: dupesInFile.length,
           duplicateInDbCount: dupesInDb.length,
+          duplicateItemsCount: duplicateDbItems.length,
           totalFsrsCardsToCreate: validNewItems.reduce(
             (sum, i) =>
               sum +
@@ -174,10 +188,10 @@ export async function POST(req: Request) {
           ),
         },
         mockExam: mockExamMeta,
-        mockExamExists,
+        mockExamExists: Boolean(existingMockExam),
         previewItems: bundle.items.slice(0, 100).map((item) => ({
           ...item,
-          status: existingIdSet.has(item.external_id)
+          status: existingByExternalId.has(item.external_id)
             ? "duplicate_in_db"
             : errorRowNums.has(item.rowNumber)
             ? "error"
@@ -187,46 +201,51 @@ export async function POST(req: Request) {
       });
     }
 
-    // COMMIT MODE — never silently ignore errors or overwrite existing records!
+    // COMMIT MODE — never silently ignore errors or overwrite without explicit strategy!
     if (hardErrors.length > 0 || dupesInFile.length > 0) {
       return NextResponse.json(
         {
           error:
-            "Tệp import vẫn còn lỗi cú pháp hoặc trùng ID trong file. Vui lòng sửa lỗi trước khi xác nhận import.",
+            "Tệp import còn lỗi cú pháp hoặc trùng ID ngay trong file. Vui lòng sửa trước khi import.",
           issues,
         },
         { status: 400 }
       );
     }
 
-    if (mockExamExists) {
+    if (existingMockExam && strategy !== "overwrite") {
       return NextResponse.json(
         {
-          error: `Mã đề thi thử '${mockExamMeta?.external_id}' đã tồn tại. Vui lòng đổi mã đề khác.`,
+          error: `Mã đề thi thử '${mockExamMeta?.external_id}' đã tồn tại. Chọn "Ghi đè câu trùng" hoặc đổi mã đề.`,
           issues,
         },
         { status: 409 }
       );
     }
 
-    if (dupesInDb.length > 0 && !skipDuplicates) {
+    if (duplicateDbItems.length > 0 && strategy === "block") {
       return NextResponse.json(
         {
-          error: `Có ${dupesInDb.length} câu hỏi bị trùng ID đã có trong hệ thống. Hệ thống không tự ý ghi đè — hãy bật tùy chọn "Bỏ qua câu trùng ID" hoặc đổi ID trước khi import.`,
+          error: `Có ${duplicateDbItems.length} câu trùng ID trong hệ thống. Hãy chọn "Bỏ qua câu trùng" hoặc "Ghi đè câu trùng" để tiếp tục.`,
           issues,
         },
         { status: 409 }
       );
     }
 
-    if (validNewItems.length === 0 && !mockExamMeta) {
+    const itemsToWrite =
+      strategy === "overwrite"
+        ? [...validNewItems, ...duplicateDbItems]
+        : validNewItems;
+
+    if (itemsToWrite.length === 0 && !mockExamMeta) {
       return NextResponse.json(
-        { error: "Không có câu hỏi mới hợp lệ nào để import." },
+        { error: "Không có câu hỏi nào để import." },
         { status: 400 }
       );
     }
 
-    // 1. Ensure chapters exist for each (subject_id, chapter_name)
+    // 1. Ensure chapters exist for all items being inserted or overwritten
     const { data: existingChapters } = await sb
       .from("chapters")
       .select("id, subject_id, name");
@@ -237,7 +256,7 @@ export async function POST(req: Request) {
 
     const chaptersToCreate: Array<{ subject_id: string; name: string }> = [];
     const seenNewChapters = new Set<string>();
-    for (const item of validNewItems) {
+    for (const item of itemsToWrite) {
       if (!item.chapter_name) continue;
       const subj = subjectByCode.get(item.subject_code.toUpperCase())!;
       const key = `${subj.id}::${item.chapter_name.toLowerCase()}`;
@@ -297,7 +316,7 @@ export async function POST(req: Request) {
       if (insErr) throw insErr;
       insertedItems = ins || [];
 
-      // 3. Create FSRS cards for inserted items
+      // Create FSRS cards for newly inserted items
       const fsrsCardsToInsert: Array<{
         item_id: string;
         subject_id: string;
@@ -334,25 +353,135 @@ export async function POST(req: Request) {
       }
     }
 
-    // 4. If Mock Exam import, create mock_exams + link all questions in order
+    // 3. Overwrite duplicate study_items when explicitly confirmed (preserves FSRS history!)
+    let overwrittenCount = 0;
+    if (strategy === "overwrite" && duplicateDbItems.length > 0) {
+      const nowIso = new Date().toISOString();
+      const dupIds = duplicateDbItems.map(
+        (item) => existingByExternalId.get(item.external_id)!.id
+      );
+
+      const { data: existingCards } = await sb
+        .from("fsrs_cards")
+        .select("item_id, cloze_index")
+        .in("item_id", dupIds);
+
+      const existingCardIndexesByItem = new Map<string, Set<number>>();
+      for (const c of existingCards || []) {
+        const set = existingCardIndexesByItem.get(c.item_id) || new Set<number>();
+        set.add(c.cloze_index);
+        existingCardIndexesByItem.set(c.item_id, set);
+      }
+
+      const newClozeCardsToInsert: Array<{
+        item_id: string;
+        subject_id: string;
+        cloze_index: number;
+        enrolled: boolean;
+      }> = [];
+
+      for (const item of duplicateDbItems) {
+        const existing = existingByExternalId.get(item.external_id)!;
+        const subj = subjectByCode.get(item.subject_code.toUpperCase())!;
+        const chapterId = item.chapter_name
+          ? chapterMap.get(
+              `${subj.id}::${item.chapter_name.toLowerCase()}`
+            ) || null
+          : null;
+
+        const { error: upErr } = await sb
+          .from("study_items")
+          .update({
+            subject_id: subj.id,
+            chapter_id: chapterId,
+            item_type: item.item_type,
+            question: item.question,
+            options: item.options,
+            correct_answer: item.correct_answer,
+            key_points: item.key_points,
+            cloze_answers: item.cloze_answers,
+            explanation: item.explanation,
+            tags: item.tags,
+            updated_at: nowIso,
+          })
+          .eq("id", existing.id);
+
+        if (upErr) throw upErr;
+        overwrittenCount += 1;
+
+        if (existing.subject_id !== subj.id) {
+          await sb
+            .from("fsrs_cards")
+            .update({ subject_id: subj.id, updated_at: nowIso })
+            .eq("item_id", existing.id);
+        }
+
+        // Ensure any newly added cloze blanks also get FSRS cards without touching existing ones
+        if (item.item_type === "cloze") {
+          const existingSet =
+            existingCardIndexesByItem.get(existing.id) || new Set<number>();
+          for (const b of item.cloze_answers) {
+            if (!existingSet.has(b.index)) {
+              newClozeCardsToInsert.push({
+                item_id: existing.id,
+                subject_id: subj.id,
+                cloze_index: b.index,
+                enrolled: true,
+              });
+            }
+          }
+        }
+      }
+
+      if (newClozeCardsToInsert.length > 0) {
+        const { error: ncErr } = await sb
+          .from("fsrs_cards")
+          .insert(newClozeCardsToInsert);
+        if (ncErr) throw ncErr;
+      }
+    }
+
+    // 4. Create or overwrite Mock Exam + question links
     let createdMockExam = null;
     if (mockExamMeta) {
       const subj = subjectByCode.get(mockExamMeta.subject_code.toUpperCase())!;
-      const { data: examRow, error: examErr } = await sb
-        .from("mock_exams")
-        .insert({
-          external_id: mockExamMeta.external_id,
-          subject_id: subj.id,
-          title: mockExamMeta.title,
-          description: mockExamMeta.description,
-          duration_minutes: mockExamMeta.duration_minutes,
-        })
-        .select("*")
-        .single();
-      if (examErr) throw examErr;
-      createdMockExam = examRow;
+      let examId: string;
 
-      // Map external_id -> item.id (both newly inserted and pre-existing if skipped)
+      if (existingMockExam && strategy === "overwrite") {
+        const { data: updatedExam, error: upExErr } = await sb
+          .from("mock_exams")
+          .update({
+            subject_id: subj.id,
+            title: mockExamMeta.title,
+            description: mockExamMeta.description,
+            duration_minutes: mockExamMeta.duration_minutes,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existingMockExam.id)
+          .select("*")
+          .single();
+        if (upExErr) throw upExErr;
+        createdMockExam = updatedExam;
+        examId = updatedExam.id;
+
+        await sb.from("mock_exam_questions").delete().eq("exam_id", examId);
+      } else {
+        const { data: examRow, error: examErr } = await sb
+          .from("mock_exams")
+          .insert({
+            external_id: mockExamMeta.external_id,
+            subject_id: subj.id,
+            title: mockExamMeta.title,
+            description: mockExamMeta.description,
+            duration_minutes: mockExamMeta.duration_minutes,
+          })
+          .select("*")
+          .single();
+        if (examErr) throw examErr;
+        createdMockExam = examRow;
+        examId = examRow.id;
+      }
+
       const allExternalIds = bundle.items.map((i) => i.external_id);
       const { data: linkedItems } = await sb
         .from("study_items")
@@ -367,7 +496,7 @@ export async function POST(req: Request) {
           const itemId = extToId.get(item.external_id);
           if (!itemId) return null;
           return {
-            exam_id: examRow.id,
+            exam_id: examId,
             item_id: itemId,
             sort_order: idx + 1,
           };
@@ -385,7 +514,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       importedCount: insertedItems.length,
-      skippedDuplicatesCount: existingIdSet.size,
+      overwrittenCount,
+      skippedDuplicatesCount:
+        strategy === "skip" ? duplicateDbItems.length : 0,
       createdMockExam,
     });
   } catch (err) {

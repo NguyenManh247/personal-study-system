@@ -12,6 +12,7 @@ import {
   Eye,
 } from "lucide-react";
 import { IMPORT_TEMPLATES } from "@/lib/import-parser";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/components/ui/ToastProvider";
 import type { SubjectSummary } from "@/types/study";
 
@@ -22,6 +23,7 @@ interface PreviewResponse {
     errorCount: number;
     duplicateInFileCount: number;
     duplicateInDbCount: number;
+    duplicateItemsCount?: number;
     totalFsrsCardsToCreate: number;
   };
   mockExam: {
@@ -78,7 +80,10 @@ export function ImportPanel({
   const [examDuration, setExamDuration] = useState(60);
 
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
-  const [skipDuplicates, setSkipDuplicates] = useState(false);
+  const [duplicateStrategy, setDuplicateStrategy] = useState<
+    "block" | "skip" | "overwrite"
+  >("block");
+  const [confirmOverwriteOpen, setConfirmOverwriteOpen] = useState(false);
   const [validating, setValidating] = useState(false);
   const [committing, setCommitting] = useState(false);
 
@@ -90,6 +95,7 @@ export function ImportPanel({
     const text = await file.text();
     setContent(text);
     setPreview(null);
+    setDuplicateStrategy("block");
   };
 
   const downloadTemplate = (
@@ -130,7 +136,7 @@ export function ImportPanel({
       fallbackSubject: fallbackSubject || undefined,
       fallbackChapter: fallbackChapter.trim() || undefined,
       fallbackType: fallbackType || undefined,
-      skipDuplicates,
+      duplicateStrategy,
       mockExamOverride,
     };
   };
@@ -147,6 +153,7 @@ export function ImportPanel({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
       setPreview(json);
+      setDuplicateStrategy("block");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Lỗi kiểm tra", "error");
     } finally {
@@ -154,9 +161,10 @@ export function ImportPanel({
     }
   };
 
-  const handleCommit = async () => {
+  const executeCommit = async () => {
     if (!preview) return;
     setCommitting(true);
+    setConfirmOverwriteOpen(false);
     try {
       const res = await fetch("/api/import", {
         method: "POST",
@@ -165,10 +173,21 @@ export function ImportPanel({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
-      showToast(`Đã import ${json.importedCount} nội dung.`, "success");
+
+      const parts: string[] = [];
+      if (json.importedCount > 0) parts.push(`nhập mới ${json.importedCount}`);
+      if (json.overwrittenCount > 0) parts.push(`ghi đè ${json.overwrittenCount}`);
+      if (json.skippedDuplicatesCount > 0)
+        parts.push(`bỏ qua ${json.skippedDuplicatesCount}`);
+      showToast(
+        parts.length > 0 ? `Hoàn tất: ${parts.join(", ")} câu.` : "Đã cập nhật đề thi thử.",
+        "success"
+      );
+
       setContent("");
       setFileName("");
       setPreview(null);
+      setDuplicateStrategy("block");
       onImported();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Lỗi import", "error");
@@ -177,13 +196,34 @@ export function ImportPanel({
     }
   };
 
+  const handleCommitClick = () => {
+    if (!preview) return;
+    if (
+      duplicateStrategy === "overwrite" &&
+      (duplicateItemsCount > 0 || preview.mockExamExists)
+    ) {
+      setConfirmOverwriteOpen(true);
+      return;
+    }
+    executeCommit();
+  };
+
+  const duplicateItemsCount =
+    preview?.summary.duplicateItemsCount ??
+    preview?.summary.duplicateInDbCount ??
+    0;
+  const hasDuplicates =
+    preview !== null && (duplicateItemsCount > 0 || preview.mockExamExists);
+
   const canCommit =
     preview !== null &&
     preview.summary.errorCount === 0 &&
     preview.summary.duplicateInFileCount === 0 &&
-    !preview.mockExamExists &&
-    (preview.summary.duplicateInDbCount === 0 || skipDuplicates) &&
-    (preview.summary.validNewCount > 0 || Boolean(preview.mockExam));
+    (!hasDuplicates || duplicateStrategy !== "block") &&
+    (!preview.mockExamExists || duplicateStrategy === "overwrite") &&
+    (preview.summary.validNewCount > 0 ||
+      (duplicateStrategy === "overwrite" && duplicateItemsCount > 0) ||
+      Boolean(preview.mockExam));
 
   return (
     <div className="space-y-5">
@@ -375,7 +415,7 @@ export function ImportPanel({
               <p className="text-lg font-bold text-brand-teal dark:text-brand-ice">
                 {preview.summary.validNewCount}
               </p>
-              <p className="text-xs text-muted-foreground">Hợp lệ</p>
+              <p className="text-xs text-muted-foreground">Câu mới</p>
             </div>
             <div className="rounded-xl bg-muted/50 p-3">
               <p className="text-lg font-bold">
@@ -391,8 +431,8 @@ export function ImportPanel({
               <p className="text-xs text-muted-foreground">Lỗi</p>
             </div>
             <div className="rounded-xl bg-muted/50 p-3">
-              <p className="text-lg font-bold">
-                {preview.summary.duplicateInDbCount}
+              <p className="text-lg font-bold text-brand-rust">
+                {duplicateItemsCount}
               </p>
               <p className="text-xs text-muted-foreground">Trùng ID</p>
             </div>
@@ -402,7 +442,7 @@ export function ImportPanel({
             <div className="rounded-xl border border-brand-rust/30 bg-brand-rust/10 p-3.5 text-xs text-brand-rust">
               <p className="mb-1.5 flex items-center gap-1.5 font-semibold">
                 <AlertCircle className="h-4 w-4" />
-                Chi tiết lỗi ({preview.issues.length})
+                Cảnh báo & lỗi ({preview.issues.length})
               </p>
               <ul className="max-h-36 space-y-1 overflow-y-auto">
                 {preview.issues.map((iss, idx) => (
@@ -414,16 +454,66 @@ export function ImportPanel({
             </div>
           )}
 
-          {preview.summary.duplicateInDbCount > 0 && (
-            <label className="flex items-center gap-2 rounded-xl bg-muted/50 p-3 text-xs">
-              <input
-                type="checkbox"
-                checked={skipDuplicates}
-                onChange={(e) => setSkipDuplicates(e.target.checked)}
-              />
-              <AlertTriangle className="h-4 w-4 text-brand-rust" />
-              Bỏ qua {preview.summary.duplicateInDbCount} câu trùng ID (chỉ nhập câu mới)
-            </label>
+          {/* Duplicate Handling Strategy (Skip vs Overwrite with Confirmation) */}
+          {hasDuplicates && (
+            <div className="space-y-2.5 rounded-xl border border-brand-rust/30 bg-muted/40 p-4 text-xs">
+              <p className="flex items-center gap-1.5 font-semibold text-foreground">
+                <AlertTriangle className="h-4 w-4 text-brand-rust" />
+                Xử lý dữ liệu trùng ID (
+                {duplicateItemsCount > 0 ? `${duplicateItemsCount} câu` : ""}
+                {duplicateItemsCount > 0 && preview.mockExamExists ? " · " : ""}
+                {preview.mockExamExists ? "1 đề thi thử" : ""})
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {!preview.mockExamExists && (
+                  <label
+                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 transition-colors ${
+                      duplicateStrategy === "skip"
+                        ? "border-brand-cyan bg-brand-cyan/10"
+                        : "border-border bg-card hover:bg-muted/40"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="dupStrategy"
+                      checked={duplicateStrategy === "skip"}
+                      onChange={() => setDuplicateStrategy("skip")}
+                      className="mt-0.5 accent-[#024950]"
+                    />
+                    <div>
+                      <p className="font-semibold">Bỏ qua câu trùng</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Giữ nguyên câu cũ, chỉ nhập {preview.summary.validNewCount} câu mới.
+                      </p>
+                    </div>
+                  </label>
+                )}
+
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 transition-colors ${
+                    duplicateStrategy === "overwrite"
+                      ? "border-brand-rust bg-brand-rust/10"
+                      : "border-border bg-card hover:bg-muted/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="dupStrategy"
+                    checked={duplicateStrategy === "overwrite"}
+                    onChange={() => setDuplicateStrategy("overwrite")}
+                    className="mt-0.5 accent-[#964734]"
+                  />
+                  <div>
+                    <p className="font-semibold text-brand-rust">
+                      Ghi đè câu trùng
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Cập nhật nội dung & đáp án mới, giữ nguyên lịch sử FSRS.
+                    </p>
+                  </div>
+                </label>
+              </div>
+            </div>
           )}
 
           {preview.previewItems.length > 0 && (
@@ -451,11 +541,17 @@ export function ImportPanel({
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         {it.status === "ready" ? (
-                          <span className="text-brand-cyan font-medium">OK</span>
-                        ) : (
-                          <span className="text-brand-rust font-medium">
-                            {it.status === "duplicate_in_db" ? "Trùng" : "Lỗi"}
+                          <span className="font-medium text-brand-cyan">Mới</span>
+                        ) : it.status === "duplicate_in_db" ? (
+                          <span className="font-medium text-brand-rust">
+                            {duplicateStrategy === "overwrite"
+                              ? "Sẽ ghi đè"
+                              : duplicateStrategy === "skip"
+                              ? "Bỏ qua"
+                              : "Trùng ID"}
                           </span>
+                        ) : (
+                          <span className="font-medium text-brand-rust">Lỗi</span>
                         )}
                       </td>
                     </tr>
@@ -468,16 +564,40 @@ export function ImportPanel({
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={handleCommit}
+              onClick={handleCommitClick}
               disabled={!canCommit || committing}
-              className="btn-primary text-xs"
+              className={
+                duplicateStrategy === "overwrite"
+                  ? "btn-danger text-xs"
+                  : "btn-primary text-xs"
+              }
             >
               <CheckCircle2 className="h-4 w-4" />
-              {committing ? "Đang import..." : "Xác nhận Import"}
+              {committing
+                ? "Đang xử lý..."
+                : duplicateStrategy === "overwrite"
+                ? "Ghi đè & Import"
+                : "Xác nhận Import"}
             </button>
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmOverwriteOpen}
+        title="Xác nhận ghi đè dữ liệu trùng ID?"
+        description={`Hệ thống sẽ ghi đè nội dung/đáp án của ${duplicateItemsCount} câu hỏi trùng ID${
+          preview?.mockExamExists ? " và cập nhật lại đề thi thử trùng mã" : ""
+        }${
+          preview?.summary.validNewCount
+            ? `, đồng thời nhập mới ${preview.summary.validNewCount} câu`
+            : ""
+        }. Lịch sử ôn tập FSRS của các câu cũ vẫn được giữ nguyên.`}
+        confirmLabel="Xác nhận ghi đè"
+        loading={committing}
+        onConfirm={executeCommit}
+        onCancel={() => setConfirmOverwriteOpen(false)}
+      />
     </div>
   );
 }
